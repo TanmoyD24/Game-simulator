@@ -286,7 +286,27 @@
 
   // ── Socket Events ──
   function initSocket() {
-    socket = io();
+    let savedUrl = localStorage.getItem('gameverse_server_url') || '';
+    
+    // Auto-detect default if empty
+    if (!savedUrl) {
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      savedUrl = isLocal ? '' : 'http://localhost:3000';
+    }
+
+    // Set input value
+    const serverUrlInput = $('#server-url-input');
+    if (serverUrlInput) {
+      serverUrlInput.value = savedUrl;
+      serverUrlInput.addEventListener('change', () => {
+        const val = serverUrlInput.value.trim();
+        localStorage.setItem('gameverse_server_url', val);
+        showToast('Server URL saved! Reloading page...', 'success');
+        setTimeout(() => window.location.reload(), 1500);
+      });
+    }
+
+    socket = io(savedUrl);
 
     socket.on('connect', () => {
       socket.emit('hs:rooms-refresh');
