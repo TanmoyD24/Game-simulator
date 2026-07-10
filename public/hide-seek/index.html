@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Play Hide & Seek online with friends in real-time. Grid-based stealth game with Fog of War!">
+  <title>Hide & Seek — GameVerse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <!-- ═══ LOBBY SCREEN ═══ -->
+  <section id="lobby-screen" class="screen active">
+    <div class="lobby-bg-grid"></div>
+    <div class="lobby-container">
+      <header class="lobby-header">
+        <a href="/" class="btn-back-hub">← Back to Hub</a>
+        <div class="logo">
+          <span class="logo-icon">🔍</span>
+          <h1>Hide & Seek</h1>
+        </div>
+        <p class="tagline">A game of stealth and vision. 2 Players</p>
+      </header>
+
+      <div class="lobby-card glass-card">
+        <div class="player-name-section">
+          <label for="player-name-input">Your Name</label>
+          <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="20" autocomplete="off" />
+        </div>
+
+        <div class="lobby-actions">
+          <button id="create-room-btn" class="btn btn-primary">
+            <span class="btn-icon">+</span>
+            Create Room
+          </button>
+          <div class="join-room-row">
+            <input type="text" id="join-room-input" placeholder="Room Code" maxlength="8" autocomplete="off" />
+            <button id="join-room-btn" class="btn btn-secondary">Join</button>
+          </div>
+        </div>
+
+        <div class="divider"><span>or join an open room</span></div>
+
+        <div class="rooms-list-container">
+          <div class="rooms-list-header">
+            <h3>Open Rooms</h3>
+            <button id="refresh-rooms-btn" class="btn-icon-only" title="Refresh">⟳</button>
+          </div>
+          <ul id="rooms-list" class="rooms-list">
+            <li class="room-empty">No open rooms. Create one!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ GAME SCREEN ═══ -->
+  <section id="game-screen" class="screen">
+    <div class="game-layout">
+      <!-- Left Sidebar: Instructions & Info -->
+      <aside class="sidebar sidebar-left glass-card">
+        <div class="sidebar-header">
+          <h3>🎮 Game Info</h3>
+        </div>
+        <div class="info-panel">
+          <div class="role-display">
+            Role: <span id="my-role" class="role-badge">Waiting...</span>
+          </div>
+          <div class="phase-display">
+            Phase: <span id="game-phase" class="phase-badge">Hiding</span>
+          </div>
+          <div class="timer-display">
+            Time Left: <span id="game-timer">00</span>s
+          </div>
+          <div class="instructions-panel">
+            <h4>Instructions</h4>
+            <ul id="instructions-list">
+              <li>Wait for seeker to join.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="game-controls">
+          <button id="leave-btn" class="btn btn-outline btn-sm">← Leave Room</button>
+        </div>
+      </aside>
+
+      <!-- Center: Grid Map -->
+      <main class="game-center">
+        <div class="status-banner" id="game-status-banner">
+          <span id="game-status-text">Waiting for players...</span>
+        </div>
+        <div class="board-wrapper">
+          <div id="hs-grid" class="hs-grid"></div>
+        </div>
+        <div class="room-code-display">
+          Room Code: <span id="room-code-text"></span>
+          <button id="copy-code-btn" class="btn-icon-only" title="Copy Code">📋</button>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Chat -->
+      <aside class="sidebar sidebar-right glass-card">
+        <div class="sidebar-header">
+          <h3>💬 Chat</h3>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="Type a message..." maxlength="200" autocomplete="off" />
+          <button id="chat-send-btn" class="btn btn-primary btn-sm">Send</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="game-over-modal" class="modal-overlay hidden">
+      <div class="modal glass-card game-over-modal">
+        <div class="game-over-icon" id="game-over-icon">🔍</div>
+        <h2 id="game-over-title">Game Over</h2>
+        <p id="game-over-message"></p>
+        <div class="modal-actions">
+          <button id="back-to-lobby-btn" class="btn btn-primary">Back to Lobby</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/hide-seek/app.js"></script>
+</body>
+</html>

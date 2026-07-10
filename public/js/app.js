@@ -29,6 +29,15 @@
   let pendingPromotion = null;
   let moveHistory = [];
 
+  // Voice chat state
+  let peerConnection = null;
+  let localStream = null;
+  let remoteStream = null;
+  let isMuted = false;
+  let isSpeakerOff = false;
+  let voiceConnected = false;
+  let remoteAudioEl = null;
+
   // ── DOM References ───────────────────────────────────────────────
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
@@ -74,6 +83,19 @@
   const declineDrawBtn = $('#decline-draw-btn');
   const promotionModal = $('#promotion-modal');
   const promotionChoices = $('#promotion-choices');
+
+  // Voice chat DOM
+  const voiceCallBtn = $('#voice-call-btn');
+  const voiceCallLabel = $('#voice-call-label');
+  const voiceMuteBtn = $('#voice-mute-btn');
+  const voiceSpeakerBtn = $('#voice-speaker-btn');
+  const voiceHangupBtn = $('#voice-hangup-btn');
+  const voiceIndicator = $('#voice-indicator');
+  const voiceStatusText = $('#voice-status-text');
+  const muteIcon = $('#mute-icon');
+  const muteLabel = $('#mute-label');
+  const speakerIcon = $('#speaker-icon');
+  const speakerLabel = $('#speaker-label');
   const gameOverModal = $('#game-over-modal');
   const gameOverIcon = $('#game-over-icon');
   const gameOverTitle = $('#game-over-title');
@@ -822,6 +844,7 @@
       if (gameActive && myColor) {
         if (!confirm('Leaving will count as a loss. Leave?')) return;
       }
+      hangupVoice();
       currentRoomId = null;
       myColor = null;
       gameActive = false;
@@ -848,6 +871,7 @@
     // Back to lobby from game over
     backToLobbyBtn.addEventListener('click', () => {
       gameOverModal.classList.add('hidden');
+      cleanupVoice();
       currentRoomId = null;
       myColor = null;
       gameActive = false;
@@ -879,10 +903,289 @@
     chatInput.value = '';
   }
 
+  // ══════════════════════════════════════════════════════════════════
+  //  VOICE CHAT — WebRTC
+  // ══════════════════════════════════════════════════════════════════
+
+  const ICE_SERVERS = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' }
+    ]
+  };
+
+  async function startVoiceChat() {
+    if (!currentRoomId || !myColor) {
+      showToast('Join a game first', 'error');
+      return;
+    }
+    if (voiceConnected) return;
+
+    try {
+      voiceCallBtn.classList.add('connecting');
+      voiceCallLabel.textContent = 'Connecting...';
+
+      // Get microphone access
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: false
+      });
+
+      // Create peer connection
+      createPeerConnection();
+
+      // Add local audio tracks
+      localStream.getTracks().forEach(track => {
+        peerConnection.addTrack(track, localStream);
+      });
+
+      // Create and send offer
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+
+      socket.emit('voice:offer', {
+        roomId: currentRoomId,
+        offer: peerConnection.localDescription
+      });
+
+      addChatMessage(null, '🎙️ Voice chat request sent...', true);
+    } catch (err) {
+      console.error('Voice chat error:', err);
+      voiceCallBtn.classList.remove('connecting');
+      voiceCallLabel.textContent = 'Voice Chat';
+
+      if (err.name === 'NotAllowedError') {
+        showToast('Microphone access denied', 'error');
+      } else if (err.name === 'NotFoundError') {
+        showToast('No microphone found', 'error');
+      } else {
+        showToast('Voice chat failed: ' + err.message, 'error');
+      }
+      cleanupVoice();
+    }
+  }
+
+  function createPeerConnection() {
+    peerConnection = new RTCPeerConnection(ICE_SERVERS);
+
+    // Handle ICE candidates
+    peerConnection.onicecandidate = (event) => {
+      if (event.candidate) {
+        socket.emit('voice:ice-candidate', {
+          roomId: currentRoomId,
+          candidate: event.candidate
+        });
+      }
+    };
+
+    // Handle remote stream
+    peerConnection.ontrack = (event) => {
+      remoteStream = event.streams[0];
+
+      // Create audio element for playback
+      if (!remoteAudioEl) {
+        remoteAudioEl = document.createElement('audio');
+        remoteAudioEl.autoplay = true;
+        remoteAudioEl.id = 'remote-audio';
+        document.body.appendChild(remoteAudioEl);
+      }
+      remoteAudioEl.srcObject = remoteStream;
+
+      onVoiceConnected();
+    };
+
+    // Connection state changes
+    peerConnection.onconnectionstatechange = () => {
+      const state = peerConnection.connectionState;
+      console.log('WebRTC state:', state);
+
+      if (state === 'connected') {
+        onVoiceConnected();
+      } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
+        onVoiceDisconnected();
+      }
+    };
+
+    peerConnection.oniceconnectionstatechange = () => {
+      const state = peerConnection.iceConnectionState;
+      if (state === 'disconnected' || state === 'failed') {
+        onVoiceDisconnected();
+      }
+    };
+  }
+
+  function onVoiceConnected() {
+    voiceConnected = true;
+    voiceCallBtn.classList.remove('connecting');
+    voiceCallBtn.classList.add('active');
+    voiceCallLabel.textContent = 'Voice On';
+
+    // Show toggle buttons
+    document.querySelectorAll('.voice-toggle').forEach(el => el.classList.remove('hidden'));
+    voiceIndicator.classList.remove('hidden');
+    voiceStatusText.textContent = 'Connected';
+
+    addChatMessage(null, '🎙️ Voice chat connected!', true);
+    showToast('Voice chat connected!', 'success');
+  }
+
+  function onVoiceDisconnected() {
+    if (!voiceConnected) return;
+    voiceConnected = false;
+    addChatMessage(null, '🔇 Voice chat ended', true);
+    showToast('Voice chat ended', '');
+    cleanupVoice();
+  }
+
+  function cleanupVoice() {
+    voiceConnected = false;
+    isMuted = false;
+    isSpeakerOff = false;
+
+    if (localStream) {
+      localStream.getTracks().forEach(t => t.stop());
+      localStream = null;
+    }
+    if (peerConnection) {
+      peerConnection.close();
+      peerConnection = null;
+    }
+    if (remoteAudioEl) {
+      remoteAudioEl.srcObject = null;
+    }
+    remoteStream = null;
+
+    // Reset UI
+    voiceCallBtn.classList.remove('connecting', 'active');
+    voiceCallLabel.textContent = 'Voice Chat';
+    document.querySelectorAll('.voice-toggle').forEach(el => el.classList.add('hidden'));
+    voiceIndicator.classList.add('hidden');
+    voiceMuteBtn.classList.remove('muted');
+    voiceSpeakerBtn.classList.remove('muted');
+    muteIcon.textContent = '🎤';
+    muteLabel.textContent = 'Mute';
+    speakerIcon.textContent = '🔊';
+    speakerLabel.textContent = 'Speaker';
+  }
+
+  function toggleMute() {
+    if (!localStream) return;
+    isMuted = !isMuted;
+    localStream.getAudioTracks().forEach(track => {
+      track.enabled = !isMuted;
+    });
+    muteIcon.textContent = isMuted ? '🔇' : '🎤';
+    muteLabel.textContent = isMuted ? 'Unmute' : 'Mute';
+    voiceMuteBtn.classList.toggle('muted', isMuted);
+    voiceStatusText.textContent = isMuted ? 'Muted' : 'Connected';
+  }
+
+  function toggleSpeaker() {
+    if (!remoteAudioEl) return;
+    isSpeakerOff = !isSpeakerOff;
+    remoteAudioEl.muted = isSpeakerOff;
+    speakerIcon.textContent = isSpeakerOff ? '🔈' : '🔊';
+    speakerLabel.textContent = isSpeakerOff ? 'Unmute' : 'Speaker';
+    voiceSpeakerBtn.classList.toggle('muted', isSpeakerOff);
+  }
+
+  function hangupVoice() {
+    socket.emit('voice:hangup', { roomId: currentRoomId });
+    addChatMessage(null, '🔇 You ended voice chat', true);
+    cleanupVoice();
+  }
+
+  // ── Voice Socket Handlers ────────────────────────────────────────
+  function initVoiceSocket() {
+    // Receive voice offer (incoming call)
+    socket.on('voice:offer', async ({ offer, from }) => {
+      try {
+        // Auto-accept: get mic and answer
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        });
+
+        createPeerConnection();
+
+        localStream.getTracks().forEach(track => {
+          peerConnection.addTrack(track, localStream);
+        });
+
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+
+        socket.emit('voice:answer', {
+          roomId: currentRoomId,
+          answer: peerConnection.localDescription
+        });
+
+        addChatMessage(null, '🎙️ Incoming voice chat — connecting...', true);
+      } catch (err) {
+        console.error('Error answering voice:', err);
+        showToast('Could not join voice chat', 'error');
+        cleanupVoice();
+      }
+    });
+
+    // Receive answer
+    socket.on('voice:answer', async ({ answer }) => {
+      try {
+        if (peerConnection) {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+        }
+      } catch (err) {
+        console.error('Error setting remote description:', err);
+      }
+    });
+
+    // Receive ICE candidate
+    socket.on('voice:ice-candidate', async ({ candidate }) => {
+      try {
+        if (peerConnection) {
+          await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+        }
+      } catch (err) {
+        console.error('Error adding ICE candidate:', err);
+      }
+    });
+
+    // Remote hangup
+    socket.on('voice:hangup', () => {
+      addChatMessage(null, '🔇 Opponent ended voice chat', true);
+      showToast('Voice chat ended by opponent', '');
+      cleanupVoice();
+    });
+  }
+
+  // ── Voice Event Listeners ────────────────────────────────────────
+  function initVoiceListeners() {
+    voiceCallBtn.addEventListener('click', () => {
+      if (voiceConnected) return;
+      startVoiceChat();
+    });
+
+    voiceMuteBtn.addEventListener('click', toggleMute);
+    voiceSpeakerBtn.addEventListener('click', toggleSpeaker);
+    voiceHangupBtn.addEventListener('click', hangupVoice);
+  }
+
   // ── Initialize ───────────────────────────────────────────────────
   function init() {
     initSocket();
+    initVoiceSocket();
     initEventListeners();
+    initVoiceListeners();
     renderCoordinates();
     renderBoard(currentFen);
   }

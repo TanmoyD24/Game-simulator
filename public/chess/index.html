@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Play chess online with friends in real-time. Create or join rooms, spectate games, and enjoy a beautiful multiplayer chess experience.">
+  <title>ChessMaster — Multiplayer Chess</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/chess/style.css">
+</head>
+<body>
+
+  <!-- ═══ LOBBY SCREEN ═══ -->
+  <section id="lobby-screen" class="screen active">
+    <div class="lobby-bg-grid"></div>
+    <div class="lobby-container">
+      <header class="lobby-header">
+        <div class="logo">
+          <span class="logo-icon">♔</span>
+          <h1>ChessMaster</h1>
+        </div>
+        <p class="tagline">Real-time multiplayer chess</p>
+      </header>
+
+      <div class="lobby-card glass-card">
+        <div class="player-name-section">
+          <label for="player-name-input">Your Name</label>
+          <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="20" autocomplete="off" />
+        </div>
+
+        <div class="lobby-actions">
+          <button id="create-room-btn" class="btn btn-primary">
+            <span class="btn-icon">+</span>
+            Create Room
+          </button>
+          <div class="join-room-row">
+            <input type="text" id="join-room-input" placeholder="Room Code" maxlength="8" autocomplete="off" />
+            <button id="join-room-btn" class="btn btn-secondary">Join</button>
+          </div>
+        </div>
+
+        <div class="divider"><span>or join an open room</span></div>
+
+        <div class="rooms-list-container">
+          <div class="rooms-list-header">
+            <h3>Open Rooms</h3>
+            <button id="refresh-rooms-btn" class="btn-icon-only" title="Refresh">⟳</button>
+          </div>
+          <ul id="rooms-list" class="rooms-list">
+            <li class="room-empty">No open rooms. Create one!</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer class="lobby-footer">
+        <p>Built with ♟ and Socket.io</p>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ═══ GAME SCREEN ═══ -->
+  <section id="game-screen" class="screen">
+    <div class="game-layout">
+      <!-- Left Sidebar: Move History -->
+      <aside class="sidebar sidebar-left glass-card">
+        <div class="sidebar-header">
+          <h3>♜ Moves</h3>
+        </div>
+        <div id="move-history" class="move-history"></div>
+      </aside>
+
+      <!-- Center: Board -->
+      <main class="game-center">
+        <!-- Top Player Info (Opponent) -->
+        <div class="player-bar player-bar-top" id="player-bar-top">
+          <div class="player-info">
+            <div class="player-avatar" id="opponent-avatar">♚</div>
+            <div class="player-details">
+              <span class="player-name" id="opponent-name">Waiting...</span>
+              <span class="player-color" id="opponent-color-label"></span>
+            </div>
+          </div>
+          <div class="captured-pieces" id="opponent-captured"></div>
+          <div class="player-timer" id="opponent-timer">10:00</div>
+        </div>
+
+        <!-- Game Status Banner -->
+        <div id="game-status-banner" class="game-status-banner hidden">
+          <span id="game-status-text"></span>
+        </div>
+
+        <!-- Chess Board -->
+        <div class="board-wrapper">
+          <div class="board-coordinates board-coords-files" id="board-files"></div>
+          <div class="board-coordinates board-coords-ranks" id="board-ranks"></div>
+          <div id="chess-board" class="chess-board"></div>
+        </div>
+
+        <!-- Bottom Player Info (You) -->
+        <div class="player-bar player-bar-bottom" id="player-bar-bottom">
+          <div class="player-info">
+            <div class="player-avatar" id="my-avatar">♔</div>
+            <div class="player-details">
+              <span class="player-name" id="my-name">You</span>
+              <span class="player-color" id="my-color-label"></span>
+            </div>
+          </div>
+          <div class="captured-pieces" id="my-captured"></div>
+          <div class="player-timer" id="my-timer">10:00</div>
+        </div>
+
+        <!-- Game Controls -->
+        <div class="game-controls">
+          <button id="resign-btn" class="btn btn-danger btn-sm" title="Resign">⚐ Resign</button>
+          <button id="draw-btn" class="btn btn-outline btn-sm" title="Offer Draw">½ Draw</button>
+          <button id="flip-btn" class="btn btn-outline btn-sm" title="Flip Board">⇅ Flip</button>
+          <button id="leave-btn" class="btn btn-outline btn-sm" title="Leave Game">← Leave</button>
+        </div>
+
+        <!-- Voice Chat Controls -->
+        <div class="voice-chat-controls" id="voice-chat-controls">
+          <button id="voice-call-btn" class="btn btn-voice btn-sm" title="Start Voice Chat">
+            <span class="voice-icon">🎙️</span>
+            <span id="voice-call-label">Voice Chat</span>
+          </button>
+          <button id="voice-mute-btn" class="btn btn-outline btn-sm voice-toggle hidden" title="Mute Mic">
+            <span id="mute-icon">🎤</span>
+            <span id="mute-label">Mute</span>
+          </button>
+          <button id="voice-speaker-btn" class="btn btn-outline btn-sm voice-toggle hidden" title="Toggle Speaker">
+            <span id="speaker-icon">🔊</span>
+            <span id="speaker-label">Speaker</span>
+          </button>
+          <button id="voice-hangup-btn" class="btn btn-danger btn-sm voice-toggle hidden" title="End Voice Chat">
+            📵 End
+          </button>
+          <div class="voice-indicator hidden" id="voice-indicator">
+            <div class="voice-wave"><span></span><span></span><span></span><span></span><span></span></div>
+            <span class="voice-status-text" id="voice-status-text">Connected</span>
+          </div>
+        </div>
+
+        <div class="room-code-display">
+          Room: <span id="room-code-text"></span>
+          <button id="copy-code-btn" class="btn-icon-only" title="Copy Code">📋</button>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Chat -->
+      <aside class="sidebar sidebar-right glass-card">
+        <div class="sidebar-header">
+          <h3>💬 Chat</h3>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="Type a message..." maxlength="200" autocomplete="off" />
+          <button id="chat-send-btn" class="btn btn-primary btn-sm">Send</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Draw Offer Modal -->
+    <div id="draw-offer-modal" class="modal-overlay hidden">
+      <div class="modal glass-card">
+        <h3>Draw Offered</h3>
+        <p id="draw-offer-text"></p>
+        <div class="modal-actions">
+          <button id="accept-draw-btn" class="btn btn-primary">Accept</button>
+          <button id="decline-draw-btn" class="btn btn-outline">Decline</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Promotion Modal -->
+    <div id="promotion-modal" class="modal-overlay hidden">
+      <div class="modal glass-card promotion-modal">
+        <h3>Promote Pawn</h3>
+        <div class="promotion-choices" id="promotion-choices"></div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="game-over-modal" class="modal-overlay hidden">
+      <div class="modal glass-card game-over-modal">
+        <div class="game-over-icon" id="game-over-icon">♔</div>
+        <h2 id="game-over-title">Game Over</h2>
+        <p id="game-over-message"></p>
+        <div class="modal-actions">
+          <button id="back-to-lobby-btn" class="btn btn-primary">Back to Lobby</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/chess/app.js"></script>
+</body>
+</html>

@@ -3,175 +3,412 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Play chess online with friends in real-time. Create or join rooms, spectate games, and enjoy a beautiful multiplayer chess experience.">
-  <title>ChessMaster — Multiplayer Chess</title>
+  <meta name="description" content="Play multiplayer games online with friends — Chess, Snake & Ladder, Hide & Seek. Real-time gameplay with beautiful UI.">
+  <title>GameVerse — Multiplayer Game Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ──────────────────────────────────────────── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0a0a0f;
+      --bg-card: rgba(18, 18, 30, 0.7);
+      --accent: #7c5cfc;
+      --accent-light: #a78bfa;
+      --accent-glow: rgba(124, 92, 252, 0.35);
+      --text: #e8e6f0;
+      --text-sec: #9694a8;
+      --text-muted: #5a586e;
+      --glass-border: rgba(124, 92, 252, 0.15);
+      --radius: 20px;
+      --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Animated Background ──────────────────────────────────── */
+    .bg-effects {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,92,252,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,92,252,0.03) 1px, transparent 1px);
+      background-size: 80px 80px;
+      animation: gridPulse 8s ease-in-out infinite;
+    }
+    @keyframes gridPulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      animation: orbFloat 12s ease-in-out infinite;
+    }
+    .bg-orb-1 {
+      width: 500px; height: 500px;
+      background: rgba(124, 92, 252, 0.08);
+      top: -10%; left: -5%;
+      animation-delay: 0s;
+    }
+    .bg-orb-2 {
+      width: 400px; height: 400px;
+      background: rgba(167, 139, 250, 0.06);
+      bottom: -10%; right: -5%;
+      animation-delay: -4s;
+    }
+    .bg-orb-3 {
+      width: 300px; height: 300px;
+      background: rgba(74, 222, 128, 0.05);
+      top: 40%; left: 50%;
+      animation-delay: -8s;
+    }
+    @keyframes orbFloat {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(30px, -20px) scale(1.1); }
+      66% { transform: translate(-20px, 15px) scale(0.95); }
+    }
+
+    /* ── Container ────────────────────────────────────────────── */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ───────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      padding: 4rem 0 3rem;
+    }
+    .logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .logo-icon {
+      font-size: 3.2rem;
+      animation: logoSpin 6s ease-in-out infinite;
+    }
+    @keyframes logoSpin {
+      0%, 100% { transform: rotateY(0deg); }
+      50% { transform: rotateY(360deg); }
+    }
+    h1 {
+      font-size: 3.5rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #fff 0%, var(--accent-light) 50%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--text-sec);
+      font-weight: 400;
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+    .tagline span {
+      color: var(--accent-light);
+      font-weight: 600;
+    }
+
+    /* ── Games Grid ───────────────────────────────────────────── */
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 2rem;
+      padding: 1rem 0 3rem;
+      flex: 1;
+    }
+
+    /* ── Game Card ─────────────────────────────────────────────── */
+    .game-card {
+      position: relative;
+      background: var(--bg-card);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      text-decoration: none;
+      color: var(--text);
+      transition: var(--transition);
+      display: flex;
+      flex-direction: column;
+    }
+    .game-card:hover {
+      transform: translateY(-8px);
+      border-color: rgba(124, 92, 252, 0.4);
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.4),
+        0 0 40px var(--accent-glow);
+    }
+
+    /* Card glow effect on hover */
+    .game-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 200px;
+      background: linear-gradient(180deg, var(--card-glow, rgba(124,92,252,0.08)), transparent);
+      transition: var(--transition);
+      pointer-events: none;
+    }
+    .game-card:hover::before {
+      height: 300px;
+      background: linear-gradient(180deg, var(--card-glow-hover, rgba(124,92,252,0.15)), transparent);
+    }
+
+    .card-icon-area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 180px;
+      font-size: 5rem;
+      position: relative;
+      z-index: 1;
+    }
+    .card-icon-area .icon-bg {
+      position: absolute;
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: var(--card-glow, rgba(124,92,252,0.1));
+      filter: blur(30px);
+    }
+    .card-icon {
+      position: relative;
+      z-index: 1;
+      filter: drop-shadow(0 4px 15px rgba(0,0,0,0.3));
+      transition: var(--transition);
+    }
+    .game-card:hover .card-icon {
+      transform: scale(1.15) rotate(-5deg);
+    }
+
+    .card-body {
+      padding: 0 2rem 2rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+    }
+    .card-body h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.01em;
+    }
+    .card-body p {
+      color: var(--text-sec);
+      font-size: 0.92rem;
+      line-height: 1.6;
+      margin-bottom: 1.25rem;
+      flex: 1;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .tag {
+      padding: 0.3rem 0.75rem;
+      background: rgba(124, 92, 252, 0.1);
+      border: 1px solid rgba(124, 92, 252, 0.2);
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent-light);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .play-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.85rem 1.5rem;
+      background: linear-gradient(135deg, var(--accent), #6244e0);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: var(--transition);
+      box-shadow: 0 4px 15px var(--accent-glow);
+      text-decoration: none;
+    }
+    .play-btn:hover {
+      box-shadow: 0 8px 30px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+    .play-btn .arrow {
+      font-size: 1.2rem;
+      transition: transform 0.2s;
+    }
+    .game-card:hover .play-btn .arrow {
+      transform: translateX(4px);
+    }
+
+    /* Card color variations */
+    .card-chess { --card-glow: rgba(124, 92, 252, 0.1); --card-glow-hover: rgba(124, 92, 252, 0.18); }
+    .card-snl { --card-glow: rgba(74, 222, 128, 0.1); --card-glow-hover: rgba(74, 222, 128, 0.18); }
+    .card-snl .tag { background: rgba(74, 222, 128, 0.1); border-color: rgba(74, 222, 128, 0.2); color: #4ade80; }
+    .card-snl .play-btn { background: linear-gradient(135deg, #22c55e, #16a34a); box-shadow: 0 4px 15px rgba(34,197,94,0.3); }
+    .card-snl .play-btn:hover { box-shadow: 0 8px 30px rgba(34,197,94,0.4); }
+    .card-hs { --card-glow: rgba(251, 191, 36, 0.1); --card-glow-hover: rgba(251, 191, 36, 0.18); }
+    .card-hs .tag { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+    .card-hs .play-btn { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 4px 15px rgba(245,158,11,0.3); }
+    .card-hs .play-btn:hover { box-shadow: 0 8px 30px rgba(245,158,11,0.4); }
+
+    /* ── Footer ───────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 2rem 0;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    footer a {
+      color: var(--accent-light);
+      text-decoration: none;
+    }
+
+    /* ── Responsive ───────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      h1 { font-size: 2.2rem; }
+      .tagline { font-size: 1rem; }
+      header { padding: 2.5rem 0 2rem; }
+      .games-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+      .container { padding: 1rem; }
+      .card-icon-area { height: 140px; font-size: 4rem; }
+    }
+
+    /* ── Entrance Animation ───────────────────────────────────── */
+    .game-card {
+      opacity: 0;
+      transform: translateY(30px);
+      animation: cardEnter 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .game-card:nth-child(1) { animation-delay: 0.1s; }
+    .game-card:nth-child(2) { animation-delay: 0.25s; }
+    .game-card:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes cardEnter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Scrollbar ────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(124,92,252,0.25); border-radius: 3px; }
+  </style>
 </head>
 <body>
 
-  <!-- ═══ LOBBY SCREEN ═══ -->
-  <section id="lobby-screen" class="screen active">
-    <div class="lobby-bg-grid"></div>
-    <div class="lobby-container">
-      <header class="lobby-header">
-        <div class="logo">
-          <span class="logo-icon">♔</span>
-          <h1>ChessMaster</h1>
-        </div>
-        <p class="tagline">Real-time multiplayer chess</p>
-      </header>
+  <!-- Background Effects -->
+  <div class="bg-effects">
+    <div class="bg-grid"></div>
+    <div class="bg-orb bg-orb-1"></div>
+    <div class="bg-orb bg-orb-2"></div>
+    <div class="bg-orb bg-orb-3"></div>
+  </div>
 
-      <div class="lobby-card glass-card">
-        <div class="player-name-section">
-          <label for="player-name-input">Your Name</label>
-          <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="20" autocomplete="off" />
-        </div>
-
-        <div class="lobby-actions">
-          <button id="create-room-btn" class="btn btn-primary">
-            <span class="btn-icon">+</span>
-            Create Room
-          </button>
-          <div class="join-room-row">
-            <input type="text" id="join-room-input" placeholder="Room Code" maxlength="8" autocomplete="off" />
-            <button id="join-room-btn" class="btn btn-secondary">Join</button>
-          </div>
-        </div>
-
-        <div class="divider"><span>or join an open room</span></div>
-
-        <div class="rooms-list-container">
-          <div class="rooms-list-header">
-            <h3>Open Rooms</h3>
-            <button id="refresh-rooms-btn" class="btn-icon-only" title="Refresh">⟳</button>
-          </div>
-          <ul id="rooms-list" class="rooms-list">
-            <li class="room-empty">No open rooms. Create one!</li>
-          </ul>
-        </div>
+  <div class="container">
+    <header>
+      <div class="logo-row">
+        <span class="logo-icon">🎮</span>
+        <h1>GameVerse</h1>
       </div>
+      <p class="tagline">Play <span>multiplayer games</span> with friends in real-time. Pick a game and start playing!</p>
+    </header>
 
-      <footer class="lobby-footer">
-        <p>Built with ♟ and Socket.io</p>
-      </footer>
-    </div>
-  </section>
-
-  <!-- ═══ GAME SCREEN ═══ -->
-  <section id="game-screen" class="screen">
-    <div class="game-layout">
-      <!-- Left Sidebar: Move History -->
-      <aside class="sidebar sidebar-left glass-card">
-        <div class="sidebar-header">
-          <h3>♜ Moves</h3>
+    <div class="games-grid">
+      <!-- Chess -->
+      <a href="/chess/" class="game-card card-chess" id="card-chess">
+        <div class="card-icon-area">
+          <div class="icon-bg"></div>
+          <span class="card-icon">♔</span>
         </div>
-        <div id="move-history" class="move-history"></div>
-      </aside>
-
-      <!-- Center: Board -->
-      <main class="game-center">
-        <!-- Top Player Info (Opponent) -->
-        <div class="player-bar player-bar-top" id="player-bar-top">
-          <div class="player-info">
-            <div class="player-avatar" id="opponent-avatar">♚</div>
-            <div class="player-details">
-              <span class="player-name" id="opponent-name">Waiting...</span>
-              <span class="player-color" id="opponent-color-label"></span>
-            </div>
+        <div class="card-body">
+          <h2>Chess</h2>
+          <p>The classic strategy game. Challenge a friend to a real-time match with full rules, chess clock, and voice chat.</p>
+          <div class="card-tags">
+            <span class="tag">2 Players</span>
+            <span class="tag">Strategy</span>
+            <span class="tag">Voice Chat</span>
           </div>
-          <div class="captured-pieces" id="opponent-captured"></div>
-          <div class="player-timer" id="opponent-timer">10:00</div>
+          <div class="play-btn">Play Chess <span class="arrow">→</span></div>
         </div>
+      </a>
 
-        <!-- Game Status Banner -->
-        <div id="game-status-banner" class="game-status-banner hidden">
-          <span id="game-status-text"></span>
+      <!-- Snake & Ladder -->
+      <a href="/snake-ladder/" class="game-card card-snl" id="card-snl">
+        <div class="card-icon-area">
+          <div class="icon-bg"></div>
+          <span class="card-icon">🎲</span>
         </div>
-
-        <!-- Chess Board -->
-        <div class="board-wrapper">
-          <div class="board-coordinates board-coords-files" id="board-files"></div>
-          <div class="board-coordinates board-coords-ranks" id="board-ranks"></div>
-          <div id="chess-board" class="chess-board"></div>
-        </div>
-
-        <!-- Bottom Player Info (You) -->
-        <div class="player-bar player-bar-bottom" id="player-bar-bottom">
-          <div class="player-info">
-            <div class="player-avatar" id="my-avatar">♔</div>
-            <div class="player-details">
-              <span class="player-name" id="my-name">You</span>
-              <span class="player-color" id="my-color-label"></span>
-            </div>
+        <div class="card-body">
+          <h2>Snake & Ladder</h2>
+          <p>Roll the dice, climb ladders, and dodge snakes! A fun classic board game with animated gameplay for up to 4 players.</p>
+          <div class="card-tags">
+            <span class="tag">2-4 Players</span>
+            <span class="tag">Board Game</span>
+            <span class="tag">Casual</span>
           </div>
-          <div class="captured-pieces" id="my-captured"></div>
-          <div class="player-timer" id="my-timer">10:00</div>
+          <div class="play-btn">Play Snake & Ladder <span class="arrow">→</span></div>
         </div>
+      </a>
 
-        <!-- Game Controls -->
-        <div class="game-controls">
-          <button id="resign-btn" class="btn btn-danger btn-sm" title="Resign">⚐ Resign</button>
-          <button id="draw-btn" class="btn btn-outline btn-sm" title="Offer Draw">½ Draw</button>
-          <button id="flip-btn" class="btn btn-outline btn-sm" title="Flip Board">⇅ Flip</button>
-          <button id="leave-btn" class="btn btn-outline btn-sm" title="Leave Game">← Leave</button>
+      <!-- Hide & Seek -->
+      <a href="/hide-seek/" class="game-card card-hs" id="card-hs">
+        <div class="card-icon-area">
+          <div class="icon-bg"></div>
+          <span class="card-icon">🔍</span>
         </div>
-
-        <div class="room-code-display">
-          Room: <span id="room-code-text"></span>
-          <button id="copy-code-btn" class="btn-icon-only" title="Copy Code">📋</button>
+        <div class="card-body">
+          <h2>Hide & Seek</h2>
+          <p>A thrilling grid-based stealth game. One hides, one seeks through a fog-covered maze. Can you find them in time?</p>
+          <div class="card-tags">
+            <span class="tag">2 Players</span>
+            <span class="tag">Stealth</span>
+            <span class="tag">Fog of War</span>
+          </div>
+          <div class="play-btn">Play Hide & Seek <span class="arrow">→</span></div>
         </div>
-      </main>
-
-      <!-- Right Sidebar: Chat -->
-      <aside class="sidebar sidebar-right glass-card">
-        <div class="sidebar-header">
-          <h3>💬 Chat</h3>
-        </div>
-        <div id="chat-messages" class="chat-messages"></div>
-        <div class="chat-input-row">
-          <input type="text" id="chat-input" placeholder="Type a message..." maxlength="200" autocomplete="off" />
-          <button id="chat-send-btn" class="btn btn-primary btn-sm">Send</button>
-        </div>
-      </aside>
+      </a>
     </div>
 
-    <!-- Draw Offer Modal -->
-    <div id="draw-offer-modal" class="modal-overlay hidden">
-      <div class="modal glass-card">
-        <h3>Draw Offered</h3>
-        <p id="draw-offer-text"></p>
-        <div class="modal-actions">
-          <button id="accept-draw-btn" class="btn btn-primary">Accept</button>
-          <button id="decline-draw-btn" class="btn btn-outline">Decline</button>
-        </div>
-      </div>
-    </div>
+    <footer>
+      <p>Built with ❤️ and Socket.io — <a href="https://github.com">GameVerse</a> © 2026</p>
+    </footer>
+  </div>
 
-    <!-- Promotion Modal -->
-    <div id="promotion-modal" class="modal-overlay hidden">
-      <div class="modal glass-card promotion-modal">
-        <h3>Promote Pawn</h3>
-        <div class="promotion-choices" id="promotion-choices"></div>
-      </div>
-    </div>
-
-    <!-- Game Over Modal -->
-    <div id="game-over-modal" class="modal-overlay hidden">
-      <div class="modal glass-card game-over-modal">
-        <div class="game-over-icon" id="game-over-icon">♔</div>
-        <h2 id="game-over-title">Game Over</h2>
-        <p id="game-over-message"></p>
-        <div class="modal-actions">
-          <button id="back-to-lobby-btn" class="btn btn-primary">Back to Lobby</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/app.js"></script>
 </body>
 </html>
