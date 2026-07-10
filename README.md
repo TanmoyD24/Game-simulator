@@ -49,16 +49,16 @@ docker run -p 3000:3000 chessmaster
 Every push to `main` builds and pushes a Docker image to GHCR:
 
 ```bash
-docker pull ghcr.io/<your-username>/chess:latest
-docker run -p 3000:3000 ghcr.io/<your-username>/chess:latest
+docker pull ghcr.io/<your-username>/game-simulator:latest
+docker run -p 3000:3000 ghcr.io/<your-username>/game-simulator:latest
 ```
 
 ### Deploy to a VPS
 
 ```bash
 # On your server
-git clone https://github.com/<your-username>/chess.git
-cd chess
+git clone https://github.com/<your-username>/Game-simulator.git
+cd Game-simulator
 docker compose up -d
 ```
 
